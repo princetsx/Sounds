@@ -65,6 +65,17 @@ final class CheckEngine {
             check(engine.ordered(new Client[]{fresh,other})[0]==other);
             engine.health(other).outcome(false,45);
             check(engine.ordered(new Client[]{fresh,other})[0]==fresh);
+            var slow=client("SLOW",formats);
+            var fast=client("FAST",formats);
+            engine.health(slow).record(true,10,1,45);
+            engine.health(fast).record(true,300,1,45);
+            engine.health(slow).started(4200,45);
+            engine.health(fast).started(550,45);
+            check(engine.ordered(new Client[]{slow,fast})[0]==fast);
+            check(engine.health(fast).snapshot().get("firstFrameMs")==550);
+            var h=new Engine.Health();
+            h.record(false,0,1000,45);
+            check(h.cost(1100)>0 && h.cost(46000)==0);
             engine.adaptive=false;
             check(view.getClients()[0].getIdentifier().equals("WEB"));
             engine.enabled=false;

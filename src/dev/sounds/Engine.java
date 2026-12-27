@@ -25,12 +25,13 @@ final class Engine {
     private final ThreadLocal<Attempt> playing=new ThreadLocal<>();
     final class Attempt {
         Health pending;
+        long startedNs;
         void next(){
             if(pending!=null)pending.outcome(false,cooldownSeconds);
             pending=null;
         }
         void firstFrame(){
-            if(pending!=null)pending.outcome(true,cooldownSeconds);
+            if(pending!=null)pending.started(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-startedNs),cooldownSeconds);
             pending=null;
         }
     }
@@ -45,12 +46,19 @@ final class Engine {
     static final class Health {
         long successes,failures,until,latency;
         int streak;
+        long firstFrameMs=-1,resetAt;
+        synchronized void started(long ms,int seconds){
+            firstFrameMs=firstFrameMs<0?ms:(3*firstFrameMs+ms)/4;
+            outcome(true,seconds);
+        }
         long starts,afterFormatErrors,lastStart;
         synchronized void outcome(boolean started,int seconds){
             if(started){starts++;lastStart=System.currentTimeMillis();streak=0;until=0;}
             else{afterFormatErrors++;penalize(System.currentTimeMillis(),seconds);}
         }
         private void penalize(long now,int seconds){
+            if(now>=resetAt)streak=0;
+            resetAt=now+seconds*1000L;
             if(++streak>=2){until=now+seconds*1000L;streak=0;}
         }
         synchronized void record(boolean ok,long ms,long now,int seconds){
@@ -63,12 +71,14 @@ final class Engine {
             }
         }
         synchronized int cost(long now){
+            if(now>=resetAt)streak=0;
             // Prefer a client with recent audio over one that only returned formats.
             int proven=lastStart>0&&now>=lastStart&&now-lastStart<120000&&streak==0&&until<=now?1100:0;
-            return -proven+(until>now?10000:0)+streak*1500+(successes<1?0:(int)Math.min(10,Math.max(0,latency-250)/100)*100);
+            long delay=proven>0&&firstFrameMs>=0?firstFrameMs:latency;
+            return -proven+(until>now?10000:0)+streak*1500+((int)Math.min(1000,Math.max(0,delay)/5));
         }
         synchronized Map<String,Long> snapshot(){
-            return Map.of("audioStarts",starts,"failedAfterFormat",afterFormatErrors,"formatsReady",successes,"formatErrors",failures,"latencyMs",latency,
+            return Map.of("firstFrameMs",firstFrameMs,"audioStarts",starts,"failedAfterFormat",afterFormatErrors,"formatsReady",successes,"formatErrors",failures,"latencyMs",latency,
                 "deprioritizedMs",Math.max(0,until-System.currentTimeMillis()));
         }
     }
@@ -122,7 +132,7 @@ final class Engine {
                 StreamFormat selected=choose(list);
                 if(selected==null)throw new IllegalStateException("Missing audio format");
                 health(c).record(true,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start),System.currentTimeMillis(),cooldownSeconds);
-                if(attempt!=null)attempt.pending=health(c);
+                if(attempt!=null){attempt.startedNs=start;attempt.pending=health(c);}
                 return new TrackFormats(list.getFormats(),list.getPlayerScriptUrl()){
                     public StreamFormat getBestFormat(){return selected;}
                 };
