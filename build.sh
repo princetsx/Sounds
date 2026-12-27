@@ -14,5 +14,7 @@ else
 fi
 SOUNDS_RECOVERY=gnsearch,scsearch,ytmsearch SOUNDS_PROVIDERS=scsearch,ytsearch java -cp "$tmp/out:$tmp/lib/*:$tmp/providers/*" dev.sounds.Check
 SOUNDS_RECOVERY=gnsearch,scsearch,ytmsearch java -cp "$tmp/out:$tmp/lib/*:$tmp/providers/*" dev.sounds.CheckSpeed
+java -cp "$tmp/out:$tmp/lib/*:$tmp/providers/*" dev.sounds.CheckClean
+(cd "$tmp" && SOUNDS_YOUTUBE_COOKIE_FILE=fake.txt java -cp "out:lib/*:providers/*" dev.sounds.CheckCookies)
 rm "$tmp/out/dev/sounds/Check"*.class
 python3 pack.py "$tmp/out"

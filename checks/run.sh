@@ -4,8 +4,8 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 server="$tmp/Lavalink.jar"
-curl --retry 3 -fsSL --max-time 180 https://github.com/lavalink-devs/Lavalink/releases/download/4.2.2/Lavalink.jar -o "$server"
-echo "8cb801e591072c3689fafd71ccf571a95a4ead3cc35dfc045e157d763d89119a  $server" | sha256sum -c -
+curl --retry 3 -fsSL --max-time 180 https://github.com/lavalink-devs/Lavalink/releases/download/4.3.0/Lavalink.jar -o "$server"
+echo "bb1f0deb2439fa61d13fd7ac2eaf30ce4efa1f4d8cc622d5cacebdae019219ca  $server" | sha256sum -c -
 version=$(sed -n 's/^version=//p' lavalink-plugins/sounds.properties)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 jar="Sounds-$version.jar"

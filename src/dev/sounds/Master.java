@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.LongAdder;
 
 /** Stereo-linked dynamics. Each player has its own state, including seek reset. */
 final class Master implements FloatPcmAudioFilter {
-    static final List<String> MODES=List.of("studiopro","concert","deepbass","crystalvocal","headphone","bollywood","punjabi","eq20");
+    static final List<String> MODES=List.of("clean","studiopro","concert","deepbass","crystalvocal","headphone","bollywood","punjabi","eq20");
     static final int[] HZ={31,44,63,88,125,177,250,354,500,707,1000,1414,2000,2828,4000,5657,8000,11314,14000,16000};
     static final class Metrics {
         volatile double ceiling=.86;
@@ -75,12 +75,14 @@ final class Master implements FloatPcmAudioFilter {
     final Metrics metrics;
     final double[] envelope=new double[3],gain=new double[3],peak=new double[3];
     final double width,bottom,voice,air;
-    final boolean custom;
+    final boolean custom,clean;
+    int hold; double stereo=1;
     final double[] blocks=new double[4];
     double energy,level=1,target=1,limiter=1,midPower,sidePower,lufs=-120;
     int count,block,head,tail;
     Master(String mode,int channels,FloatPcmAudioFilter output,double[] gains,Metrics metrics){
         out=output;this.metrics=metrics;ch=new Channel[channels];
+        clean=mode.equals("clean");
         custom=mode.equals("eq20");
         width=switch(mode){case "concert"->1.22;case "headphone"->.87;default->1;};
         bottom=switch(mode){case "deepbass"->1.70;case "punjabi"->1.42;case "headphone"->1.09;default->1;};
@@ -104,6 +106,14 @@ final class Master implements FloatPcmAudioFilter {
         int limited=0,over=0;
         double ceiling=metrics==null?.86:metrics.ceiling;
         for(int n=offset;n<offset+length;n++){
+            if(clean){
+                double maxIn=0;
+                for(int c=0;c<ch.length;c++){
+                    if(!Float.isFinite(data[c][n]))data[c][n]=0;
+                    maxIn=Math.max(maxIn,Math.abs(data[c][n]));
+                }
+                if(maxIn>1)over++;
+            }else{
             Arrays.fill(peak,0);
             double inputPeak=0;
             for(int c=0;c<ch.length;c++){
@@ -134,7 +144,9 @@ final class Master implements FloatPcmAudioFilter {
             if(ch.length==2&&width!=1){
                 double mid=(data[0][n]+data[1][n])*.5,side=(data[0][n]-data[1][n])*.5;
                 midPower+=.001*(mid*mid-midPower);sidePower+=.001*(side*side-sidePower);
-                side*=sidePower>midPower*.72?Math.min(1,width):width;
+                double wanted=sidePower>midPower*.72?Math.min(1,width):width;
+                stereo+=(wanted-stereo)*.002;
+                side*=stereo;
                 data[0][n]=(float)(mid+side);data[1][n]=(float)(mid-side);
             }
             if(!custom){
@@ -143,6 +155,7 @@ final class Master implements FloatPcmAudioFilter {
                 }
                 if(++count==4800)tick();
                 level+=(target-level)*(target<level?.00028:.000035);
+            }
             }
             double max=0;
             for(int c=0;c<ch.length;c++){
@@ -155,7 +168,10 @@ final class Master implements FloatPcmAudioFilter {
                     max=Math.max(max,Math.abs(v));
                 }
             }
-            limiter=Math.min(limiter+.00012*(1-limiter),ceiling/Math.max(ceiling,max));
+            double safe=ceiling/Math.max(ceiling,max);
+            if(safe<limiter){limiter=safe;hold=10;}
+            else if(hold>0)hold--;
+            else limiter=Math.min(safe,limiter+.00012*(1-limiter));
             if(limiter<.999)limited++;
             for(int c=0;c<ch.length;c++){
                 double y=ch[c].history[(head-10)&15]*limiter;
@@ -168,7 +184,7 @@ final class Master implements FloatPcmAudioFilter {
         out.process(data,offset,length);
     }
     public void seekPerformed(long requested,long actual){
-        count=block=head=tail=0;energy=midPower=sidePower=0;level=target=limiter=1;lufs=-120;
+        hold=0;stereo=1;count=block=head=tail=0;energy=midPower=sidePower=0;level=target=limiter=1;lufs=-120;
         Arrays.fill(blocks,0);Arrays.fill(envelope,0);Arrays.fill(gain,1);
         for(Channel c:ch)c.reset();
     }

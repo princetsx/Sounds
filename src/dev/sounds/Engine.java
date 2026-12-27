@@ -65,7 +65,7 @@ final class Engine {
         synchronized int cost(long now){
             // Prefer a client with recent audio over one that only returned formats.
             int proven=lastStart>0&&now>=lastStart&&now-lastStart<120000&&streak==0&&until<=now?1100:0;
-            return -proven+(until>now?10000:0)+streak*1500+(successes<3?0:(int)Math.min(10,latency/100)*100);
+            return -proven+(until>now?10000:0)+streak*1500+(successes<1?0:(int)Math.min(10,Math.max(0,latency-250)/100)*100);
         }
         synchronized Map<String,Long> snapshot(){
             return Map.of("audioStarts",starts,"failedAfterFormat",afterFormatErrors,"formatsReady",successes,"formatErrors",failures,"latencyMs",latency,
@@ -101,7 +101,7 @@ final class Engine {
                     f.isDrc()||f.getAudioChannels()!=2||f.getContentLength()<1||f.getBitrate()<=0)continue;
                 if(best==null||f.getBitrate()>best.getBitrate())best=f;
             }
-            if(best!=null&&valid(original)&&original.getAudioChannels()==2&&!original.isDrc()&&original.isDefaultAudioTrack()&&best.getBitrate()<96000&&original.getBitrate()>best.getBitrate()*2)return original;
+            if(best!=null&&valid(original)&&original.getAudioChannels()==2&&!original.isDrc()&&original.isDefaultAudioTrack()&&best.getBitrate()<96000&&original.getBitrate()>=Math.max(128000,best.getBitrate()*2))return original;
             if(best!=null){opus.increment();return best;}
         }
         if(!validate||valid(original))return original;
@@ -137,6 +137,7 @@ final class Engine {
         View(YoutubeAudioSourceManager parent){
             super(parent.getClients().clone());
             this.parent=parent;
+            YoutubeCookies.install(parent);
         }
         public Client[] getClients(){
             var result=ordered(parent.getClients());

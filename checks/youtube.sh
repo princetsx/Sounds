@@ -7,9 +7,9 @@ server="$tmp/Lavalink.jar"
 if [[ -n "${LAVALINK_TEST_JAR:-}" ]]; then
   cp "$LAVALINK_TEST_JAR" "$server"
 else
-  curl --retry 2 -fsSL --max-time 180 https://github.com/lavalink-devs/Lavalink/releases/download/4.2.2/Lavalink.jar -o "$server"
+  curl --retry 2 -fsSL --max-time 180 https://github.com/lavalink-devs/Lavalink/releases/download/4.3.0/Lavalink.jar -o "$server"
 fi
-echo "8cb801e591072c3689fafd71ccf571a95a4ead3cc35dfc045e157d763d89119a  $server" | sha256sum -c -
+echo "bb1f0deb2439fa61d13fd7ac2eaf30ce4efa1f4d8cc622d5cacebdae019219ca  $server" | sha256sum -c -
 version=$(sed -n 's/^version=//p' lavalink-plugins/sounds.properties)
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 jar="Sounds-$version.jar"

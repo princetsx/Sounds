@@ -3,7 +3,7 @@ import hashlib, urllib.request, secrets, pathlib, os, shutil, sys
 from pathlib import Path
 root=Path(__file__).resolve().parent
 assets={
-'../Lavalink.jar':('https://github.com/lavalink-devs/Lavalink/releases/download/4.2.2/Lavalink.jar','8cb801e591072c3689fafd71ccf571a95a4ead3cc35dfc045e157d763d89119a')}
+'../Lavalink.jar':('https://github.com/lavalink-devs/Lavalink/releases/download/4.3.0/Lavalink.jar','bb1f0deb2439fa61d13fd7ac2eaf30ce4efa1f4d8cc622d5cacebdae019219ca')}
 def run():
     dest=root/'node'
     if dest.exists():sys.exit('node already exists. Keep it and extract the ZIP in a fresh folder.')
@@ -18,7 +18,7 @@ def run():
                 shutil.copyfileobj(response,f)
             if hashlib.sha256(target.read_bytes()).hexdigest()!=digest:
                 sys.exit('Checksum mismatch for '+name+'. No installation created.')
-        shutil.copy2(root/'Sounds-5.2.0.jar',files)
+        shutil.copy2(root/'Sounds-5.3.0.jar',files)
         cfg=Path(tmp)/'application.yml'
         cfg.write_text((root/'application.example.yml').read_text().replace('${LAVALINK_SERVER_PASSWORD}',secrets.token_urlsafe(32)))
         os.chmod(cfg,0o600)
